@@ -1,0 +1,32 @@
+CONSTRUCTORS          vector()                    default, constexpr noexcept
+                      vector(n, value)            explicit fill
+                      vector(initializer_list)    {1,2,3} syntax
+                      vector(InputIt, InputIt)    range constructor
+                      vector(const vector&)       copy — deep
+                      vector(vector&&) noexcept   move — steal
+
+ASSIGNMENT            operator=(const vector&)    copy-and-swap
+                      operator=(vector&&) noexcept move-and-swap
+
+DESTRUCTOR            ~vector() noexcept          destroy then deallocate
+
+ITERATORS             begin/end                   both const and non-const
+                      cbegin/cend                 const-only
+
+CAPACITY              empty(), size(), capacity() [[nodiscard]], noexcept
+                      reserve(n)                  never shrinks
+                      shrink_to_fit()             non-binding reduction
+                      
+ELEMENT ACCESS        operator[]                  noexcept, no bounds check
+                      at(i)                       throws out_of_range
+                      front(), back()             noexcept
+                      data()                      raw pointer
+
+MODIFIERS             push_back(const T&)         copy
+                      push_back(T&&)              move
+                      emplace_back(args...)       in-place construct, returns ref
+                      pop_back()                  noexcept
+                      resize(n) / resize(n,val)   grow or shrink
+                      clear()                     destroy, keep capacity
+                      assign(n, val)              replace content
+                      swap(other)                 noexcept O(1)
