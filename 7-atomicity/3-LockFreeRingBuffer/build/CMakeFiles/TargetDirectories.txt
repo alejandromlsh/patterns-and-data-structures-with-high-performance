@@ -1,3 +1,0 @@
-/home/alejandro/workspace/3-structures-to-know/7-atomicity/3-LockFreeRingBuffer/build/CMakeFiles/test_buffer.dir
-/home/alejandro/workspace/3-structures-to-know/7-atomicity/3-LockFreeRingBuffer/build/CMakeFiles/edit_cache.dir
-/home/alejandro/workspace/3-structures-to-know/7-atomicity/3-LockFreeRingBuffer/build/CMakeFiles/rebuild_cache.dir

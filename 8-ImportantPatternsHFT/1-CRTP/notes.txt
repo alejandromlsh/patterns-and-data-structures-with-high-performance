@@ -1,0 +1,3 @@
+curiously recurring template pattern
+
+Basically is a type of static polimophism to avoid the vtables of notmal OOP

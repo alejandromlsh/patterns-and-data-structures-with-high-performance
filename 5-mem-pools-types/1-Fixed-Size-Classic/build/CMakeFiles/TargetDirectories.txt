@@ -1,3 +1,0 @@
-/home/alejandro/workspace/3-structures-to-know/5-mem-pools-types/1-Fixed-Size-Classic/build/CMakeFiles/test_mem_pool.dir
-/home/alejandro/workspace/3-structures-to-know/5-mem-pools-types/1-Fixed-Size-Classic/build/CMakeFiles/edit_cache.dir
-/home/alejandro/workspace/3-structures-to-know/5-mem-pools-types/1-Fixed-Size-Classic/build/CMakeFiles/rebuild_cache.dir
