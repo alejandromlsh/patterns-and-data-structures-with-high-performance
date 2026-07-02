@@ -1,0 +1,6 @@
+"Week","What to implement","Concept it teaches"
+"1","Spinlock, atomic counter","acquire/release, test_and_set"
+"1","Lock-free stack (push/pop)","CAS loop, basic ABA exposure"
+"2","SPSC ring buffer","load/store only, cache-line padding, alignas(64)"
+"2","ABA fix with tagged pointer","Pointer tricks, version counters"
+"3","MPSC queue","Full CAS under contention"

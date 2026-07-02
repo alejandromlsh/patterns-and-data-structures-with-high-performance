@@ -1,0 +1,3 @@
+/home/alejandro/workspace/3-structures-to-know/7-atomicity/4-ThreadPool/build/CMakeFiles/test_threadpool.dir
+/home/alejandro/workspace/3-structures-to-know/7-atomicity/4-ThreadPool/build/CMakeFiles/edit_cache.dir
+/home/alejandro/workspace/3-structures-to-know/7-atomicity/4-ThreadPool/build/CMakeFiles/rebuild_cache.dir
