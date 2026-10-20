@@ -1,12 +1,7 @@
-#include <cstddef>
-#include <cstring>
+#include <cstring> // required for std::memset
 #include <cstdint>
-#include <iostream>
-#include <memory>
 
 
-
-// 9
 
 template<std::size_t BlockSize,std::size_t PoolSize>
 class MemoryPool {
@@ -15,34 +10,42 @@ class MemoryPool {
     Node * next;
   };
 
-  void * chunk{nullptr};
-  Node * intrusive_list{nullptr};
-  
-  // alignmentsalignmen
-  static constexpr std::size_t Alignment = alignof(std::max_align_t);
+  void * chunk_{nullptr};
+  Node * intrusive_list_{nullptr};
 
-  static constexpr std::size_t MinBlockSize = std::max(BlockSize,sizeof(Node));
+  // Align the data
+  static constexpr std::size_t Alignment = alignof(max_align_t); // AI DICE QUE ESTA LINEA ES TRICKY y puede hacer desperdiciar mucho espacio
 
-  static constexpr std::size_t ActualBlockSize = (MinBlockSize + Alignment - 1) & ~(Alignment - 1);
+  static constexpr std::size_t MinBlockSize = std::max(Alignment,BlockSize);
 
-  static constexpr std::size_t capacity_bytes = ActualBlockSize * PoolSize;
+  static constexpr std::size_t ActualBlockSize = (MinBlockSize + Alignment - 1) & ~(Alignment - 1); // Min multiple of Alignment that fits blocksize
 
+  static constexpr std::size_t capacity_in_bytes = ActualBlockSize * PoolSize;
+
+
+  /// constructor. 
   MemoryPool() {
-    chunk = operator new(capacity_bytes,std::align_val_t{Alignment});
+    // allocate the memory
+    chunk_ = ::operator new(capacity_in_bytes,std::align_val_t{Alignment});
 
-    std::memset(chunk,0,capacity_bytes);
+    // page pre fault at construction so that TLB set memory
+    std::memset(chunk_,0,capacity_in_bytes);
 
-    char * start = static_cast<char*>(chunk);
+    // Fill the intrusive list nodes with the memory
+
+    char * start = static_cast<char*>(chunk_);
+
     for (std::size_t i = 0; i < PoolSize;++i) {
-      Node * node = reinterpret_cast<Node *>(start + i * ActualBlockSize);
-      node->next = intrusive_list;
-      intrusive_list = node;
+      Node * node = reinterpret_cast<Node*>(start + i * ActualBlockSize);
+      node->next = intrusive_list_;
+      intrusive_list_ = node;
     }
   }
 
+
 public:
-  ~MemoryPool() noexcept {
-    operator delete(chunk,std::align_val_t{Alignment});
+  ~MemoryPool() {
+    ::operator delete(chunk_,std::align_val_t{Alignment});
   }
 
   static MemoryPool& get_instance() {
@@ -50,60 +53,31 @@ public:
     return instance;
   }
 
-
-  // The memory pool follows a LIFO approach that is more cache friendly
   void * allocate() noexcept {
-    if (!intrusive_list) [[unlikely]] {
+    if (!intrusive_list_) [[unlikely]] {
       return nullptr;
     }
-
-    Node * node = intrusive_list;
-    intrusive_list = intrusive_list->next;
-    return node;
+    Node * node = intrusive_list_;
+    intrusive_list_ = intrusive_list_->next;
+    return node; // implicit conversion to void*
   }
 
   void deallocate(void * ptr) noexcept {
     if (!ptr) [[unlikely]] {
       return;
     }
-    Node * node = static_cast<Node*>(ptr);
-    node->next = intrusive_list;
-    intrusive_list = node;
+
+    // Notifies the compiler to safely look past the destroyed Order object 
+    // and re-initialize a valid Node pointer accessor.
+    // Under strict C++ rules the object Node was destroyed when we used placement new in its place to build something.
+    // In general compilers understand this, but std::launder() prevents optimisations that could take the
+    // Node * node = static_cast<Node*>(ptr); as an error
+    Node * node = std::launder(static_cast<Node*>(ptr));
+    node->next = intrusive_list_;
+    intrusive_list_ = node;
   }
+
 };
-
-
-// custom deleter
-template<typename T, std::size_t B, std::size_t P>
-struct PoolDeleter {
-  void operator()(T * ptr) {
-    if (ptr) {
-      ptr->~T();
-      MemoryPool<B,P>::get_instance().deallocate(ptr);
-    }
-  }
-};
-
-template<typename T, std::size_t B, std::size_t P,typename ... Args>
-std::unique_ptr<T,PoolDeleter<T,B,P>> make_pool_unique(Args&& ... args) {
-  static_assert(B >= sizeof(T),"T must fit in BlockSize");
-
-  void * mem = MemoryPool<B,P>::get_instance().allocate();
-
-  if (!mem) {
-    return std::unique_ptr<T,PoolDeleter<T,B,P>>();
-  }
-  T * constructed_element = new(mem) T(std::forward<Args>(args)...);
-  return std::unique_ptr<T,PoolDeleter<T,B,P>>(constructed_element);
-
-}
-
-
-
-
-
-
-
 
 
 

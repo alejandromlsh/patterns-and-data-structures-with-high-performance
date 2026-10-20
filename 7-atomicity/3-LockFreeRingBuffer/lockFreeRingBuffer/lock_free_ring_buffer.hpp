@@ -1,98 +1,94 @@
 #pragma once
 #include <array>
 #include <atomic>
-#include <type_traits>
-#include <optional>
+#include <cstdint>
 /*
   Single Producer Single Consumer
 */
 
-template<typename T, std::size_t N>
-    requires (N > 1) &&
-              ((N & (N - 1)) == 0) && // N must be a power of 2
+template<typename T,std::size_t CAPACITY>
+    requires (((CAPACITY & (CAPACITY - 1)) == 0) &&
+              (CAPACITY > 1)) &&
               std::is_nothrow_move_constructible_v<T> &&
-              std::is_nothrow_move_assignable_v<T>
+              std::is_nothrow_move_assignable_v<T> &&
+              std::is_nothrow_constructible_v<T>
 class RingBuffer {
 public:
-  RingBuffer() noexcept = default;
-  ~RingBuffer() noexcept {
-    std::size_t t = tail_.load(std::memory_order_relaxed);
-    std::size_t h = head_.load(std::memory_order_relaxed);
-    while (t != h) {
-        std::destroy_at(reinterpret_cast<T*>(&buffer_[(t & mask_) * sizeof(T)]));
-        t++;
-    }
-  }
+  RingBuffer() = default;
 
-  // Delete move and copy
-  RingBuffer(const RingBuffer& other) = delete;
-  RingBuffer& operator=(const RingBuffer& other) = delete;
-  RingBuffer(RingBuffer&& other) = delete;
-  RingBuffer& operator=(RingBuffer&& other) = delete;
 
   template<typename ...Args>
-  bool emplace(Args&& ... args) noexcept {
-    //// HEAD MONOTONICALLY INCREASED. WE DONT DO THE head+ 1 & mask in the array, just in the access in the buffer.
+  bool emplace(Args&& ...args) noexcept {
     std::size_t head = head_.load(std::memory_order_relaxed);
-    // std::size_t next_head = (head + 1) & mask_;
-    if ((head - cached_tail_) == N) {
+
+    if ((head - cached_tail_) == CAPACITY) {
       cached_tail_ = tail_.load(std::memory_order_acquire);
-      if ((head - cached_tail_) == N) {
-        return false;
+      if ((head_ - cached_tail_) == CAPACITY) {
+        return false; // buffer is full
       }
-    } 
-    std::construct_at(reinterpret_cast<T*>(&buffer_[(head & mask_) * sizeof(T)]), std::forward<Args>(args)...);
+    }
+    // now construct
+    T * const storage = reinterpret_cast<T*>(buffer_.data());
+    std::construct_at(&storage[head & mask_],std::forward<Args>(args)...);
     head_.store(head + 1,std::memory_order_release);
     return true;
   }
 
-  ////
-  bool push(const T& item) noexcept {
-    return emplace(item);
-  }
-  bool push(T&& item) noexcept {
-    return emplace(std::move(item));
+  bool try_push(T&& value) noexcept {
+    return emplace(std::move(value));
   }
 
-  // we could also return by optional if we do not acre about speed and b care more about legibility
-  bool pop(T& out) noexcept {
-  // std::optional<T> pop() noexcept {
+  bool try_push(const T& value) noexcept {
+    return emplace(value);
+  }
+
+  bool push(T&& value) noexcept {
+    return emplace(std::move(value));
+  }
+
+  bool push(const T& value) noexcept {
+    return emplace(value);
+  }
+
+
+  bool pop(T & out) noexcept {
     std::size_t tail = tail_.load(std::memory_order_relaxed);
-    if (tail == cached_head_) {
+    if ((cached_head_ - tail) == 0) {
       cached_head_ = head_.load(std::memory_order_acquire);
-      if (tail == cached_head_) {
-        return false; // empty ring
-        // return std::nullopt;
+      if ((cached_head_ - tail) == 0) {
+        return false;  //empty buffer
       }
     }
-    T * slot = reinterpret_cast<T*>(&buffer_[(tail & mask_) * sizeof(T)]);
-    out = std::move(*slot);
-    std::destroy_at(slot);
-
-    tail_.store(tail + 1,std::memory_order_release);
+    T * const storage = reinterpret_cast<T*>(buffer_.data());
+    out = std::move(storage[tail & mask_]);
+    std::destroy_at(&storage[tail & mask_]);
+    tail_.store(tail + 1, std::memory_order_release);
     return true;
   }
 
-  static constexpr std::size_t capacity() noexcept { return N; }
-
-  bool empty() const noexcept { return head_.load(std::memory_order_acquire) == tail_.load(std::memory_order_acquire); }
+  static constexpr std::size_t capacity() noexcept {return CAPACITY;}
 
   std::size_t size() const noexcept {
     std::size_t h = head_.load(std::memory_order_acquire);
-    std::size_t t = tail_.load(std::memory_order_acquire); 
-    return h - t;
+    std::size_t t = tail_.load(std::memory_order_acquire);
+
+    return (h - t) ;
   }
 
+  bool empty() const noexcept {return (head_.load(std::memory_order_acquire) - tail_.load(std::memory_order_acquire)) == 0;}
+
+
 private:
-  static constexpr std::size_t mask_ = N - 1; ///00001111
 
-  alignas(64) std::atomic<std::size_t> head_{0};
-  std::size_t cached_tail_{0};
+  static constexpr std::size_t mask_ = CAPACITY - 1;
 
-  alignas(64) std::atomic<std::size_t> tail_{0};
-  std::size_t cached_head_{0};
+  alignas(64) std::atomic<std::size_t> head_;
+  std::size_t cached_tail_;
 
-  // alignas(64) std::array<T,N> buffer_;
-  alignas(64) alignas(T) std::byte buffer_[N * sizeof(T)];
 
+  alignas(64) std::atomic<std::size_t> tail_;
+  std::size_t cached_head_;
+
+
+  alignas(64) alignas(T) std::array<std::byte,CAPACITY * sizeof(T)> buffer_;
 };
